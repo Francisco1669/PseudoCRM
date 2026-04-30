@@ -8,7 +8,8 @@ import {
   initialLeads,
   rotasBase,
   seedSellerPerformance,
-  sellerTarget
+  sellerTarget,
+  STAGES
 } from "./data/mockData";
 import { formatMonthLabel } from "./utils/formatters";
 
@@ -21,11 +22,35 @@ const sections = [
 
 const allPeriods = Object.keys(seedSellerPerformance).sort();
 
+function withInitialOrder(leads) {
+  const counter = Object.fromEntries(STAGES.map((stage) => [stage, 0]));
+  return leads.map((lead) => {
+    const idx = counter[lead.etapa] || 0;
+    counter[lead.etapa] = idx + 1;
+    return { ...lead, sortOrder: idx };
+  });
+}
+
+function normalizeOrders(leads) {
+  const grouped = Object.fromEntries(STAGES.map((stage) => [stage, []]));
+  leads.forEach((lead) => grouped[lead.etapa].push(lead));
+
+  STAGES.forEach((stage) => {
+    grouped[stage]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .forEach((lead, index) => {
+        lead.sortOrder = index;
+      });
+  });
+
+  return [...leads];
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState(sections[0].id);
   const [selectedPeriod, setSelectedPeriod] = useState("2026-04");
   const [quickSearch, setQuickSearch] = useState("");
-  const [leads, setLeads] = useState(initialLeads);
+  const [leads, setLeads] = useState(withInitialOrder(initialLeads));
   const [pendingCloseLead, setPendingCloseLead] = useState(null);
 
   const periodOptions = useMemo(() => {
@@ -42,9 +67,7 @@ export default function App() {
 
   const sellerProjection = useMemo(() => {
     const baseRows = seedSellerPerformance[selectedPeriod] || [];
-    const map = new Map(
-      baseRows.map((row) => [row.vendedor, { ...row }])
-    );
+    const map = new Map(baseRows.map((row) => [row.vendedor, { ...row }]));
 
     leadsFechadosDoMes.forEach((lead) => {
       const current = map.get(lead.vendedor) || {
@@ -78,54 +101,160 @@ export default function App() {
     };
   }, [sellerProjection]);
 
-  const moveLeadToStage = (leadId, targetStage) => {
-    const lead = leads.find((item) => item.id === leadId);
-    if (!lead || lead.etapa === targetStage) return;
+  const dashboardData = useMemo(() => {
+    const mine = leads.filter((lead) => lead.vendedor === sellerTarget.nome);
+    const funilResumo = STAGES.map((stage) => ({
+      etapa: stage,
+      total: mine.filter((lead) => lead.etapa === stage).length
+    }));
+    const proximos = mine
+      .filter((lead) => lead.etapa !== "Fechamento")
+      .slice(0, 4)
+      .map((lead) => `${lead.nome}: ${lead.origem} -> ${lead.destino}`);
+    return {
+      funilResumo,
+      proximos,
+      rankPosicao: Math.max(1, sellerProjection.findIndex((x) => x.vendedor === sellerTarget.nome) + 1),
+      topReceita: sellerProjection[0]?.receita || 0
+    };
+  }, [leads, sellerProjection]);
 
-    if (targetStage === "Fechamento") {
-      setPendingCloseLead({ leadId, previousStage: lead.etapa });
+  const moveLeadToStage = (leadId, targetStage, targetIndex = null) => {
+    const currentLead = leads.find((item) => item.id === leadId);
+    if (!currentLead) return;
+
+    if (targetStage === "Fechamento" && currentLead.etapa !== "Fechamento" && !currentLead.valorFechado) {
+      setPendingCloseLead({ leadId, targetStage, targetIndex });
       return;
     }
 
-    setLeads((current) =>
-      current.map((item) =>
-        item.id === leadId
-          ? {
-              ...item,
-              etapa: targetStage,
-              updatedAt: new Date().toISOString().slice(0, 10)
-            }
-          : item
-      )
-    );
+    setLeads((current) => {
+      const dragged = current.find((x) => x.id === leadId);
+      if (!dragged) return current;
+
+      const withoutDragged = current.filter((x) => x.id !== leadId);
+      const targetItems = withoutDragged
+        .filter((x) => x.etapa === targetStage)
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+
+      const insertIndex = targetIndex === null ? targetItems.length : Math.max(0, Math.min(targetIndex, targetItems.length));
+      const moved = {
+        ...dragged,
+        etapa: targetStage,
+        mesRef: targetStage === "Fechamento" ? selectedPeriod : dragged.mesRef,
+        updatedAt: new Date().toISOString().slice(0, 10)
+      };
+
+      const rebuiltTarget = [...targetItems.slice(0, insertIndex), moved, ...targetItems.slice(insertIndex)].map(
+        (item, idx) => ({ ...item, sortOrder: idx })
+      );
+
+      const other = withoutDragged.filter((x) => x.etapa !== targetStage);
+      return normalizeOrders([...other, ...rebuiltTarget]);
+    });
   };
 
   const closeLeadWithValue = (leadId, value) => {
     const parsed = Number(String(value).replace(/\./g, "").replace(",", "."));
     if (!Number.isFinite(parsed) || parsed <= 0) return false;
 
-    setLeads((current) =>
-      current.map((item) =>
+    const pending = pendingCloseLead;
+
+    setLeads((current) => {
+      const updated = current.map((item) =>
         item.id === leadId
           ? {
               ...item,
-              etapa: "Fechamento",
               valorFechado: parsed,
-              mesRef: selectedPeriod,
               updatedAt: new Date().toISOString().slice(0, 10)
             }
           : item
-      )
-    );
+      );
+
+      const lead = updated.find((x) => x.id === leadId);
+      if (!lead) return updated;
+
+      if (lead.etapa === "Fechamento") {
+        return updated.map((item) =>
+          item.id === leadId ? { ...item, mesRef: selectedPeriod } : item
+        );
+      }
+
+      const targetIndex = pending?.targetIndex ?? null;
+      const withoutDragged = updated.filter((x) => x.id !== leadId);
+      const targetItems = withoutDragged
+        .filter((x) => x.etapa === "Fechamento")
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+      const insertIndex = targetIndex === null ? targetItems.length : Math.max(0, Math.min(targetIndex, targetItems.length));
+
+      const moved = {
+        ...lead,
+        etapa: "Fechamento",
+        mesRef: selectedPeriod,
+        updatedAt: new Date().toISOString().slice(0, 10)
+      };
+
+      const rebuilt = [...targetItems.slice(0, insertIndex), moved, ...targetItems.slice(insertIndex)].map((item, idx) => ({
+        ...item,
+        sortOrder: idx
+      }));
+
+      const other = withoutDragged.filter((x) => x.etapa !== "Fechamento");
+      return normalizeOrders([...other, ...rebuilt]);
+    });
+
     setPendingCloseLead(null);
     return true;
   };
 
+  const createLead = (stage, payload) => {
+    setLeads((current) => {
+      const maxId = current.reduce((max, item) => Math.max(max, Number(item.id.slice(1)) || 0), 0);
+      const nextId = `L${String(maxId + 1).padStart(3, "0")}`;
+      const stageCount = current.filter((item) => item.etapa === stage).length;
+
+      const lead = {
+        id: nextId,
+        nome: payload.nome,
+        telefone: payload.telefone,
+        email: payload.email,
+        origem: payload.origem,
+        destino: payload.destino,
+        etapa: stage,
+        vendedor: payload.vendedor || sellerTarget.nome,
+        mesRef: selectedPeriod,
+        updatedAt: new Date().toISOString().slice(0, 10),
+        sortOrder: stageCount,
+        ...(payload.valorFechado ? { valorFechado: Number(payload.valorFechado) } : {})
+      };
+
+      return normalizeOrders([...current, lead]);
+    });
+  };
+
+  const updateLead = (leadId, payload) => {
+    setLeads((current) =>
+      normalizeOrders(
+        current.map((item) =>
+          item.id === leadId
+            ? {
+                ...item,
+                ...payload,
+                updatedAt: new Date().toISOString().slice(0, 10)
+              }
+            : item
+        )
+      )
+    );
+  };
+
+  const deleteLead = (leadId) => {
+    setLeads((current) => normalizeOrders(current.filter((item) => item.id !== leadId)));
+  };
+
   const cancelCloseModal = () => setPendingCloseLead(null);
 
-  const currentLeadForModal = pendingCloseLead
-    ? leads.find((lead) => lead.id === pendingCloseLead.leadId)
-    : null;
+  const currentLeadForModal = pendingCloseLead ? leads.find((lead) => lead.id === pendingCloseLead.leadId) : null;
 
   const commonProps = {
     selectedPeriod,
@@ -135,7 +264,13 @@ export default function App() {
   };
 
   const views = {
-    home: <DashboardVendedor sellerMonth={sellerMonth} periodLabel={formatMonthLabel(selectedPeriod)} />,
+    home: (
+      <DashboardVendedor
+        sellerMonth={sellerMonth}
+        periodLabel={formatMonthLabel(selectedPeriod)}
+        dashboardData={dashboardData}
+      />
+    ),
     kanban: (
       <FunilVendasKanban
         leads={leads}
@@ -143,6 +278,9 @@ export default function App() {
         pendingCloseLead={currentLeadForModal}
         closeLeadWithValue={closeLeadWithValue}
         cancelCloseModal={cancelCloseModal}
+        createLead={createLead}
+        updateLead={updateLead}
+        deleteLead={deleteLead}
       />
     ),
     memoria: (
@@ -154,12 +292,7 @@ export default function App() {
         {...commonProps}
       />
     ),
-    gestao: (
-      <PainelGerencial
-        ranking={sellerProjection}
-        {...commonProps}
-      />
-    )
+    gestao: <PainelGerencial ranking={sellerProjection} {...commonProps} />
   };
 
   return (
@@ -196,9 +329,7 @@ export default function App() {
       <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900">
-              {sections.find((s) => s.id === activeTab)?.title}
-            </h2>
+            <h2 className="text-2xl font-bold text-slate-900">{sections.find((s) => s.id === activeTab)?.title}</h2>
             <p className="text-sm text-slate-500">Período ativo: {formatMonthLabel(selectedPeriod)}</p>
           </div>
           <label className="min-w-[220px] text-sm font-medium text-slate-700">

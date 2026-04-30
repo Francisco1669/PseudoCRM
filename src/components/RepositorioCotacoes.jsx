@@ -159,7 +159,7 @@ export default function RepositorioCotacoes({
         </div>
         {auditTableWrapper(
           <table className="w-full min-w-[900px] border-collapse text-sm">
-            <thead className="bg-avante-dark text-left text-xs uppercase tracking-wider text-slate-100">
+            <thead style={{ backgroundColor: '#8A1570', color: '#f1f5f9' }} className="text-left text-xs uppercase tracking-wider">
               <tr>
                 <th className="border-b border-slate-950 px-4 py-3">Cliente</th>
                 <th className="border-b border-slate-950 px-4 py-3">Telefone</th>
@@ -223,7 +223,7 @@ export default function RepositorioCotacoes({
         </div>
         {auditTableWrapper(
           <table className="w-full min-w-[980px] border-collapse text-sm">
-            <thead className="bg-avante-dark text-left text-xs uppercase tracking-wider text-slate-100">
+            <thead style={{ backgroundColor: '#8A1570', color: '#f1f5f9' }} className="text-left text-xs uppercase tracking-wider">
               <tr>
                 <th className="border-b border-slate-950 px-4 py-3">Origem</th>
                 <th className="border-b border-slate-950 px-4 py-3">Destino</th>
@@ -283,7 +283,7 @@ export default function RepositorioCotacoes({
         </h3>
         {auditTableWrapper(
           <table className="w-full min-w-[980px] border-collapse text-sm">
-            <thead className="bg-avante-dark text-left text-xs uppercase tracking-wider text-slate-100">
+            <thead style={{ backgroundColor: '#8A1570', color: '#f1f5f9' }} className="text-left text-xs uppercase tracking-wider">
               <tr>
                 <th className="border-b border-slate-950 px-4 py-3">Cliente</th>
                 <th className="border-b border-slate-950 px-4 py-3">Origem</th>

@@ -63,14 +63,14 @@ export default function DashboardVendedor({ sellerMonth, periodLabel, dashboardD
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className={bonusUnlocked ? "border-avante-primary bg-avante-primary text-white" : "border-avante-light/40 bg-white"}>
+        <Card style={bonusUnlocked ? { backgroundColor: '#C0239A', borderColor: '#C0239A', color: 'white' } : {}} className={bonusUnlocked ? "text-white" : "border-avante-light/40 bg-white"}>
           <CardContent>
-            <div className={`flex items-center gap-2 ${bonusUnlocked ? "text-avante-soft" : "text-avante-dark"}`}>
+            <div className={`flex items-center gap-2 ${bonusUnlocked ? "text-white" : "text-avante-dark"}`}>
               <Award size={16} />
               <p className="text-xs font-bold uppercase tracking-wider">Indicador de Bônus</p>
             </div>
             <p className={`mt-1 text-base font-black ${bonusUnlocked ? "text-white" : "text-avante-dark"}`}>{bonusUnlocked ? "Bônus Atingido!" : "Bônus Pendente"}</p>
-            <div className={`mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide shadow-sm ${bonusUnlocked ? "bg-white text-avante-primary" : "bg-avante-soft text-avante-dark"}`}>
+            <div style={bonusUnlocked ? { backgroundColor: 'white', color: '#C0239A' } : {}} className={`mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-wide shadow-sm ${bonusUnlocked ? "" : "bg-avante-soft text-avante-dark"}`}>
               {bonusUnlocked ? <Unlock size={14} /> : <Lock size={14} />}
               <span>{bonusUnlocked ? "Desbloqueado" : "Bloqueado"}</span>
             </div>

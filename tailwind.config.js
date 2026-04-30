@@ -1,17 +1,16 @@
-export default {
+﻿export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
       colors: {
         avante: {
-          navy: "#0f172a",
-          slate: "#1e293b",
-          steel: "#334155",
-          cyan: "#0891b2",
-          amber: "#f59e0b"
+          primary: "#C0239A",
+          dark: "#8A1570",
+          light: "#E055BC",
+          soft: "#F9EAF5",
         }
       }
     }
   },
-  plugins: []
+  plugins: [],
 };
